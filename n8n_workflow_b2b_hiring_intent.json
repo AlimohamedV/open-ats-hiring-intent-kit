@@ -1,0 +1,164 @@
+{
+  "name": "Daily B2B Tech-Stack Hiring-Intent Signals (Apify -> Clay / Slack / CRM)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Every Morning (24h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/atsintel~b2b-hiring-intent-engine/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"outputMode\": \"companies_hiring\",\n  \"techStack\": [\"Snowflake\", \"HubSpot\", \"Salesforce\", \"n8n\", \"dbt\"],\n  \"techStackMatch\": \"any\",\n  \"postedWithinDays\": 7,\n  \"minHiringVelocity7d\": 2,\n  \"requireCompanyDomain\": true,\n  \"onlyNewSinceLastRun\": false,\n  \"stateName\": \"n8n-daily-tech-signals\",\n  \"maxResults\": 50\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "2",
+      "name": "Fetch Net-New Hiring Companies (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-domain",
+              "leftValue": "={{ $json.company_domain }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "3",
+      "name": "Has Verified Domain?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "company_name",
+              "value": "={{ $json.company_name }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "company_domain",
+              "value": "={{ $json.company_domain }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "hiring_velocity_7d",
+              "value": "={{ $json.hiring_velocity_7d }}",
+              "type": "number"
+            },
+            {
+              "id": "a4",
+              "name": "tech_stack_csv",
+              "value": "={{ ($json.detected_tech_stack || []).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "sample_role",
+              "value": "={{ ($json.sample_titles || [])[0] || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "ats_link",
+              "value": "={{ ($json.sample_job_urls || [])[0] || '' }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "Format Outbound Lead Signal",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [960, 300]
+    }
+  ],
+  "connections": {
+    "Every Morning (24h)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Net-New Hiring Companies (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Net-New Hiring Companies (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Has Verified Domain?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Verified Domain?": {
+      "main": [
+        [
+          {
+            "node": "Format Outbound Lead Signal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
