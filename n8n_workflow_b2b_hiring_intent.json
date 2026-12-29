@@ -37,7 +37,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\n  \"outputMode\": \"companies_hiring\",\n  \"techStack\": [\"Snowflake\", \"HubSpot\", \"Salesforce\", \"n8n\", \"dbt\"],\n  \"techStackMatch\": \"any\",\n  \"postedWithinDays\": 7,\n  \"minHiringVelocity7d\": 2,\n  \"requireCompanyDomain\": true,\n  \"onlyNewSinceLastRun\": false,\n  \"stateName\": \"n8n-daily-tech-signals\",\n  \"maxResults\": 50\n}",
+        "jsonBody": "{\n  \"outputMode\": \"companies_hiring\",\n  \"locations\": [\"US\"],\n  \"techStack\": [\"Snowflake\", \"HubSpot\", \"Salesforce\", \"n8n\", \"dbt\"],\n  \"techStackMatch\": \"any\",\n  \"firstSeenWithinHours\": 24,\n  \"minHiringVelocity7d\": 2,\n  \"requireCompanyDomain\": true,\n  \"minDomainConfidence\": \"high\",\n  \"excludeZombieBoards\": true,\n  \"onlyNewSinceLastRun\": false,\n  \"maxResults\": 50\n}",
         "options": {
           "timeout": 120000
         }
@@ -65,13 +65,22 @@
                 "type": "string",
                 "operation": "notEmpty"
               }
+            },
+            {
+              "id": "not-low-conf",
+              "leftValue": "={{ $json.domain_confidence }}",
+              "rightValue": "low",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
             }
           ],
           "combinator": "and"
         }
       },
       "id": "3",
-      "name": "Has Verified Domain?",
+      "name": "Has High/Medium Domain?",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2,
       "position": [720, 300]
@@ -93,25 +102,67 @@
               "type": "string"
             },
             {
+              "id": "a2b",
+              "name": "domain_confidence",
+              "value": "={{ $json.domain_confidence }}",
+              "type": "string"
+            },
+            {
+              "id": "a2c",
+              "name": "ats",
+              "value": "={{ $json.ats }}",
+              "type": "string"
+            },
+            {
+              "id": "a2d",
+              "name": "matched_roles_count",
+              "value": "={{ $json.matched_roles_count }}",
+              "type": "number"
+            },
+            {
               "id": "a3",
               "name": "hiring_velocity_7d",
               "value": "={{ $json.hiring_velocity_7d }}",
               "type": "number"
             },
             {
+              "id": "a3b",
+              "name": "new_first_seen_24h",
+              "value": "={{ $json.new_first_seen_24h }}",
+              "type": "number"
+            },
+            {
               "id": "a4",
-              "name": "tech_stack_csv",
+              "name": "core_tech_stack_csv",
+              "value": "={{ ($json.core_tech_stack || []).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "a4b",
+              "name": "detected_tech_stack_csv",
               "value": "={{ ($json.detected_tech_stack || []).join(', ') }}",
               "type": "string"
             },
             {
               "id": "a5",
+              "name": "latest_job_posted_at",
+              "value": "={{ $json.latest_job_posted_at || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a5b",
+              "name": "indexed_at",
+              "value": "={{ $json.indexed_at || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
               "name": "sample_role",
               "value": "={{ ($json.sample_titles || [])[0] || '' }}",
               "type": "string"
             },
             {
-              "id": "a6",
+              "id": "a7",
               "name": "ats_link",
               "value": "={{ ($json.sample_job_urls || [])[0] || '' }}",
               "type": "string"
@@ -142,14 +193,14 @@
       "main": [
         [
           {
-            "node": "Has Verified Domain?",
+            "node": "Has High/Medium Domain?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Has Verified Domain?": {
+    "Has High/Medium Domain?": {
       "main": [
         [
           {
